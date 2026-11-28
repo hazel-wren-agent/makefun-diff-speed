@@ -63,14 +63,14 @@ function tokenizeIds(text, intern, strs) {
  */
 function backtrack(rows, D, endK, aLen, bLen) {
   const rev = [];
-  let k = endK;
-  let x = rows[D][(endK + D) >> 1];
+  let idx = (endK + D) >> 1;
+  let x = rows[D][idx];
   for (let d = D; d >= 1; d--) {
     const prev = rows[d - 1];
-    const vR = k > -d ? prev[(k - 1 + (d - 1)) >> 1] : UNDEF;
-    const vA = k < d ? prev[(k + 1 + (d - 1)) >> 1] : UNDEF;
+    const vR = idx > 0 ? prev[idx - 1] : UNDEF;
+    const vA = idx < d ? prev[idx] : UNDEF;
     const canRemove = vR !== UNDEF && vR + 1 < aLen;
-    const canAdd = vA !== UNDEF && vA - k < bLen;
+    const canAdd = vA !== UNDEF && vA - (2 * idx - d) < bLen;
     const byDeletion = canRemove ? vR + 1 : -2;
     const byInsertion = canAdd ? vA : -2;
     if (byDeletion >= byInsertion) {
@@ -78,13 +78,12 @@ function backtrack(rows, D, endK, aLen, bLen) {
       if (snake > 0) rev.push(KEEP, snake);
       rev.push(DEL, 1);
       x = vR;
-      k -= 1;
+      idx -= 1;
     } else {
       const snake = x - vA;
       if (snake > 0) rev.push(KEEP, snake);
       rev.push(INS, 1);
       x = vA;
-      k += 1;
     }
   }
   if (x + 1 > 0) rev.push(KEEP, x + 1);
@@ -124,22 +123,24 @@ function editRuns(A, B) {
     const prev = rows[d - 1];
     const row = new Int32Array(2 * d + 1).fill(UNDEF);
     rows.push(row);
-    for (let k = -d; k <= d; k += 2) {
-      const vR = k > -d ? prev[(k - 1 + (d - 1)) >> 1] : UNDEF;
-      const vA = k < d ? prev[(k + 1 + (d - 1)) >> 1] : UNDEF;
+    // Diagonals k = -d..d (step 2) sit in the row at index i = (k + d) / 2; the predecessors on
+    // k - 1 and k + 1 sit in the previous row at i - 1 and i, so the loop walks indices, not diagonals.
+    for (let i = 0; i <= d; i++) {
+      const vR = i > 0 ? prev[i - 1] : UNDEF;
+      const vA = i < d ? prev[i] : UNDEF;
       const canRemove = vR !== UNDEF && vR + 1 < aLen;
-      const canAdd = vA !== UNDEF && vA - k < bLen;
+      const canAdd = vA !== UNDEF && vA - (2 * i - d) < bLen;
       if (!canRemove && !canAdd) continue;
       const byDeletion = canRemove ? vR + 1 : -2;
       const byInsertion = canAdd ? vA : -2;
       let x = byDeletion >= byInsertion ? vR + 1 : vA;
-      let y = x - k;
+      let y = x - (2 * i - d);
       while (y + 1 < bLen && x + 1 < aLen && A[x + 1] === B[y + 1]) {
         x++;
         y++;
       }
-      row[(k + d) >> 1] = x;
-      if (x + 1 >= aLen && y + 1 >= bLen) return backtrack(rows, d, k, aLen, bLen);
+      row[i] = x;
+      if (x + 1 >= aLen && y + 1 >= bLen) return backtrack(rows, d, 2 * i - d, aLen, bLen);
     }
   }
   throw new Error('makefun-diff: the search ended without reaching both ends');
